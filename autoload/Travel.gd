@@ -4,7 +4,7 @@ extends Node
 ## Mientras exploras, el siguiente destino se genera en segundo plano para que saltar sea inmediato.
 ##
 ## Uso:  var r := await Travel.jump_new()      → r = { ok, location_id, error }
-##       get_tree().change_scene_to_file(Travel.scene_for(r.location_id))
+##       Travel.go(Travel.scene_for(r.location_id))   (con pantalla de carga)
 
 signal travel_started(target: String)
 signal travel_finished(location_id: String)
@@ -19,6 +19,65 @@ const ITEMS_PER_LOCATION := 2
 const FINALE_HINT := "El origen de la transmisión que el jugador lleva siguiendo desde Bahía de las Horas: el punto donde convergen todas las ramas que ha visitado. Una zona de anomalía sin cielo ni suelo normales, junto a la brecha original."
 
 var _pregenerating := false
+var _overlay: LoadingOverlay
+var going := false  # hay un cambio de escena en curso (Travel.go)
+
+signal arrived(path: String)
+
+
+## Cambia de escena con pantalla de carga (en vez de congelar la ventana): la escena se carga en
+## otro hilo con su barra de progreso, se monta y, cuando ya ha construido todo, se quita la pantalla.
+## La pantalla vive aquí (en el autoload), así sobrevive al cambio de escena.
+func go(path: String, title: String = "") -> void:
+	if going:
+		return
+	going = true
+	get_tree().paused = false  # (al salir desde la pausa)
+	if _overlay == null:
+		_overlay = LoadingOverlay.new()
+		_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(_overlay)
+		_overlay.layer = 90
+	_overlay.show_loading(title if not title.is_empty() else _title_for(path), [], false, false)
+	await get_tree().process_frame  # que la pantalla se dibuje antes de ponerse a cargar
+	await get_tree().process_frame
+	var packed: PackedScene = null
+	if ResourceLoader.load_threaded_request(path) == OK:
+		var progress := []
+		while true:
+			var st := ResourceLoader.load_threaded_get_status(path, progress)
+			if st != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				if st == ResourceLoader.THREAD_LOAD_LOADED:
+					packed = ResourceLoader.load_threaded_get(path)
+				break
+			_overlay.set_progress(float(progress[0]) * 0.7 if not progress.is_empty() else 0.0)
+			await get_tree().process_frame
+	if packed == null:
+		packed = load(path)
+	_overlay.set_progress(0.75)  # lo que falta es montar el lugar (terreno, casas, gente)
+	await get_tree().process_frame
+	var old := get_tree().current_scene
+	get_tree().change_scene_to_packed(packed)
+	while get_tree().current_scene == old or get_tree().current_scene == null:
+		await get_tree().process_frame
+	_overlay.set_progress(1.0)
+	await get_tree().process_frame
+	_overlay.hide_loading()
+	going = false
+	arrived.emit(path)
+
+
+func _title_for(path: String) -> String:
+	match path:
+		TOWN_SCENE:
+			return "Llegando a Bahía de las Horas…"
+		SPACE_SCENE:
+			return "Despegando…"
+		LOCATION_SCENE:
+			return "Llegando…"
+		"res://scenes/main_menu/MainMenu.tscn":
+			return "Volviendo al menú…"
+	return "Cargando…"
 
 
 func scene_for(location_id: String) -> String:

@@ -145,7 +145,7 @@ func use(item_id: String, nearby_npcs: Array = []) -> String:
 			msg = ("Te pones %s." if on else "Te quitas %s.") % str(item.get("name", "eso")).to_lower()
 			look_changed.emit()
 		"tool":
-			msg = "Llevas %s a mano: úsalo con F (\"corto…\", \"arreglo…\")." % item.get("name", "la herramienta")
+			msg = "Llevas %s a mano: úsalo con %s (\"corto…\", \"arreglo…\")." % [item.get("name", "la herramienta"), Controls.label_for("act")]
 		_:
 			return "%s no tiene ningún uso ahora mismo." % item.get("name", "Este objeto")
 	if item.get("effect", "none") in KEEP:

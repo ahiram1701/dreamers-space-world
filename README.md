@@ -97,6 +97,7 @@ Si la IA no está disponible, el juego usa contenido de respaldo y **nunca se qu
 | ✅ | **Naves y espacio**: despega desde la plataforma, vuela por tu sistema solar (planetas, estación y asteroides sólidos) y aterriza en otros planetas, junto a tu nave |
 | ✅ | **Coherencia**: nombres y oficios que casan, el pueblo se conoce, ropa por prendas que cambia con el clima y que la IA conoce, y lo que un PNJ narra que hace, lo hace |
 | ✅ | **Las manos**: coge, lleva, lanza y empuja lo que está suelto (sillas, cajas, el sofá), y se queda donde lo dejas; la nevera, el horno, los grifos, las cortinas, la chimenea y la luz se usan; nada invisible te frena |
+| ✅ | **Interfaz clara**: letra fácil de leer (Atkinson Hyperlegible), pantalla de carga con barra, avisos con la tecla o el botón del mando de verdad, mando y Esc en todos los menús, pausa que lo para todo, ajustes con vista previa y errores de la IA en palabras de jugador |
 
 ## 🚀 Jugar
 

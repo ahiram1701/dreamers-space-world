@@ -40,6 +40,8 @@ var _input: LineEdit
 var _say_btn: Button
 var _give_btn: MenuButton
 var _bye_btn: Button
+var _ai_note: HBoxContainer  # «Sin IA: …» fijo en la cabecera (en vez de una nota en cada frase)
+var _ai_note_text: Label
 var _pay_btn: Button
 var _busy := false
 var _abandoned := false
@@ -84,29 +86,47 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 12)
 	box.add_child(head)
 	_speaker = Label.new()
-	_speaker.add_theme_font_size_override("font_size", 19)
+	_speaker.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	_speaker.add_theme_font_override("font", UITheme.font_bold)
 	head.add_child(_speaker)
 	_role = Label.new()
 	_role.add_theme_color_override("font_color", UITheme.MUTED)
-	_role.add_theme_font_size_override("font_size", 15)
+	_role.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	_role.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_role.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS  # el oficio largo se ve entero al pasar el ratón
 	_role.mouse_filter = Control.MOUSE_FILTER_PASS
 	head.add_child(_role)
 	_mood = Label.new()
-	_mood.add_theme_font_size_override("font_size", 14)
+	_mood.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	_mood.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_mood)
 	var history_btn := Button.new()  # lo dicho antes, plegado para no tapar
 	history_btn.text = "Historial"
 	history_btn.flat = true
-	history_btn.add_theme_font_size_override("font_size", 13)
+	history_btn.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	history_btn.pressed.connect(func():
 		_show_history = not _show_history
 		_history_scroll.visible = _show_history and not _history_lines.is_empty())
 	head.add_child(history_btn)
+
+	# Si la IA no responde: una línea fija, en palabras de jugador, con el atajo a los ajustes
+	_ai_note = HBoxContainer.new()
+	_ai_note.add_theme_constant_override("separation", 10)
+	_ai_note.visible = false
+	box.add_child(_ai_note)
+	_ai_note_text = Label.new()
+	_ai_note_text.add_theme_color_override("font_color", UITheme.WARN)
+	_ai_note_text.add_theme_font_size_override("font_size", UITheme.fs("small"))
+	_ai_note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ai_note_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ai_note.add_child(_ai_note_text)
+	var fix := Button.new()
+	fix.text = "Ajustes de la IA"
+	fix.flat = true
+	fix.add_theme_font_size_override("font_size", UITheme.fs("small"))
+	fix.pressed.connect(func(): SettingsPanel.open_on(self, "IA"))
+	_ai_note.add_child(fix)
 
 	# Lo dicho antes en esta conversación (desplazable) y la frase actual
 	_history_scroll = ScrollContainer.new()
@@ -119,13 +139,13 @@ func _ready() -> void:
 	_history.fit_content = true
 	_history.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_history.add_theme_color_override("default_color", UITheme.MUTED)
-	_history.add_theme_font_size_override("normal_font_size", 14)
+	_history.add_theme_font_size_override("normal_font_size", UITheme.fs("small"))
 	_history_scroll.add_child(_history)
 	_line = RichTextLabel.new()
 	_line.bbcode_enabled = true
 	_line.fit_content = true
 	_line.custom_minimum_size.y = 40
-	_line.add_theme_font_size_override("normal_font_size", 17)
+	_line.add_theme_font_size_override("normal_font_size", UITheme.fs("body"))
 	_line.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _skip_typing())
 	box.add_child(_line)
 	var choices_scroll := ScrollContainer.new()  # opciones largas: se desplazan en vez de salirse
@@ -220,6 +240,7 @@ func open(npc_id: String, by_phone: bool = false) -> void:
 	last_player_text = ""
 	_history.text = ""
 	_history_scroll.visible = false
+	_ai_note.visible = false
 	_last_line = ""
 	_refresh_header()
 	visible = true
@@ -297,7 +318,9 @@ func _send(text: String) -> void:
 		return
 	_set_busy(false)
 	if not turn.ok:
-		_line.text = "[color=red]%s[/color]" % turn.get("error", "Error")
+		_line.text = "[i]%s no te contesta ahora.[/i]" % _npc.get("name", "").split(" ")[0]
+		push_warning("Diálogo: " + str(turn.get("error", "")))
+		_bye_btn.grab_focus()
 		return
 
 	turn_received.emit(_npc.id, turn)
@@ -310,9 +333,10 @@ func _send(text: String) -> void:
 	if not action.is_empty():  # lo que hace, como acotación aparte: no te lo está diciendo a ti
 		_line.text = "[i][color=#9aa6b8](%s)[/color][/i]
 %s" % [action, turn.line]
-	if turn.source == "fallback":
-		# Que el jugador sepa que esto no es la IA (y por qué), en vez de ver frases repetidas
-		_line.text += "\n[color=#f2a65a][font_size=13](Sin respuesta de la IA: %s. Revisa la API key y el modelo en Ajustes.)[/font_size][/color]" % turn.get("error", "")
+	# Que el jugador sepa que esto no es la IA (y por qué), en vez de ver frases repetidas
+	_ai_note.visible = turn.source == "fallback" and not Settings.use_mock
+	if _ai_note.visible:
+		_ai_note_text.text = AIClient.friendly_error({"kind": turn.get("error_kind", "bad")})
 	var notes: Array = turn.get("notes", [])
 	if not notes.is_empty():
 		_line.text += "\n[color=#7ee08a]» " + "\n» ".join(PackedStringArray(notes)) + "[/color]"
@@ -341,7 +365,7 @@ func _send(text: String) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", UITheme.fs("small"))
 		b.pressed.connect(_send.bind(c.text))
 		_choices.add_child(b)
 		UIAnim.show(b, Vector2(0, 8))
@@ -352,7 +376,7 @@ func _send(text: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("pause"):  # Esc: despedirse (también mientras piensa)
+	if event.is_action_pressed("pause") or event.is_action_pressed("back"):  # Esc / B: despedirse (también mientras piensa)
 		get_viewport().set_input_as_handled()
 		close()
 		return
@@ -412,7 +436,7 @@ func _set_busy(value: bool) -> void:
 	_input.editable = not value
 	_say_btn.disabled = value
 	_give_btn.disabled = value
-	_bye_btn.disabled = value
+	# «Despedirse» siempre se puede: mientras piensa, te vas sin esperar la respuesta
 
 
 func _clear_choices() -> void:

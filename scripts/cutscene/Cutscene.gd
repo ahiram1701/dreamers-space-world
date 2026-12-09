@@ -28,6 +28,9 @@ var _box: PanelContainer
 var _speaker: Label
 var _text: RichTextLabel
 var _hint: Label
+var _hold := -1.0  # s que llevas manteniendo Esc (saltar pide mantenerlo: Esc se pulsa por reflejo)
+var _hold_bar: ProgressBar
+const HOLD_TO_SKIP := 1.0
 var _flash: ColorRect
 var _typing: Tween
 var _waiting := false
@@ -78,20 +81,32 @@ func _ready() -> void:
 	_box.add_child(v)
 	_speaker = Label.new()
 	_speaker.add_theme_color_override("font_color", Color("#f2a65a"))
-	_speaker.add_theme_font_size_override("font_size", 17)
+	_speaker.add_theme_font_size_override("font_size", UITheme.fs("body"))
 	v.add_child(_speaker)
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.fit_content = true
 	_text.scroll_active = false
-	_text.add_theme_font_size_override("normal_font_size", 22)
+	_text.add_theme_font_size_override("normal_font_size", UITheme.fs("heading"))
 	v.add_child(_text)
 	_hint = Label.new()
-	_hint.text = "clic, E o espacio para seguir · Esc para saltar"
+	_hint.text = _hint_text()
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
-	_hint.add_theme_font_size_override("font_size", 12)
+	_hint.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	v.add_child(_hint)
+	_hold_bar = ProgressBar.new()  # se llena mientras mantienes Esc
+	_hold_bar.custom_minimum_size = Vector2(140, 4)
+	_hold_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_hold_bar.show_percentage = false
+	_hold_bar.max_value = HOLD_TO_SKIP
+	_hold_bar.modulate.a = 0.0
+	v.add_child(_hold_bar)
+	Controls.device_changed.connect(func(_g): if is_instance_valid(_hint): _hint.text = _hint_text())
+
+
+func _hint_text() -> String:
+	return "%s o clic para seguir · mantén %s para saltar" % [Controls.label_for("interact"), Controls.label_for("pause")]
 
 
 func _auto() -> bool:
@@ -219,6 +234,16 @@ func _fade(a: float, dur: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _hold >= 0.0:
+		_hold += delta
+		_hold_bar.value = _hold
+		_hold_bar.modulate.a = 1.0
+		if _hold >= HOLD_TO_SKIP:
+			_hold = -1.0
+			_hold_bar.modulate.a = 0.0
+			skipping = true
+			if _waiting:
+				advanced.emit()
 	if _cam and is_instance_valid(_cam) and _shake > 0.0:
 		_shake -= delta
 		_cam.global_position = _base_pos + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.06 * clampf(_shake, 0.0, 1.0)
@@ -227,12 +252,16 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _cam == null:
 		return
-	var esc: bool = event.is_action_pressed("ui_cancel") or (event.has_method("is_action_pressed") and InputMap.has_action("pause") and event.is_action_pressed("pause"))
-	if esc:
-		skipping = true
+	var esc_pressed: bool = event.is_action_pressed("ui_cancel") or (InputMap.has_action("pause") and event.is_action_pressed("pause"))
+	var esc_released: bool = event.is_action_released("ui_cancel") or (InputMap.has_action("pause") and event.is_action_released("pause"))
+	if esc_pressed:  # empieza a contar; hasta 1 s mantenido no se salta
+		_hold = 0.0
 		get_viewport().set_input_as_handled()
-		if _waiting:
-			advanced.emit()
+		return
+	if esc_released:
+		_hold = -1.0
+		_hold_bar.modulate.a = 0.0
+		get_viewport().set_input_as_handled()
 		return
 	var go: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
 		or event.is_action_pressed("ui_accept") or (InputMap.has_action("interact") and event.is_action_pressed("interact")) \

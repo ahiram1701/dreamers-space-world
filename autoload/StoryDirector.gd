@@ -30,7 +30,7 @@ func talk(npc_id: String, player_input: String, scene_context: String, remote: b
 	messages.append({"role": "user", "content": player_words(said) if not said.is_empty() else _opening(npc_id)})
 
 	var res := await ContentGenerator.request_valid("dialogue_turn", messages)
-	var turn: Dictionary = res.data if res.ok else _fallback_turn(npc, res.errors)
+	var turn: Dictionary = res.data if res.ok else _fallback_turn(npc, res.errors, str(res.get("kind", "bad")))
 	turn["ok"] = true
 	turn["source"] = "ai" if res.ok else "fallback"
 	if res.ok:
@@ -554,7 +554,7 @@ func act(what: String, scene_context: String) -> Dictionary:
 	var res := await ContentGenerator.request_valid("world_action", messages)
 	if not res.ok:
 		var reason := str(res.errors[0]) if not res.errors.is_empty() else "sin respuesta"
-		return {"ok": false, "narration": "", "steps": [], "error": reason.left(140)}
+		return {"ok": false, "narration": "", "steps": [], "error": reason.left(140), "kind": str(res.get("kind", "bad"))}
 	var data: Dictionary = res.data
 	var missing := missing_steps(data)
 	if not missing.is_empty():  # contó algo que no está en los pasos: una sola corrección
@@ -658,12 +658,13 @@ func end_conversation(npc_id: String) -> void:
 
 
 ## Sin IA: el PNJ al menos usa su propio saludo la primera vez, y el jugador ve por qué.
-func _fallback_turn(npc: Dictionary, errors: Array) -> Dictionary:
+func _fallback_turn(npc: Dictionary, errors: Array, kind: String = "bad") -> Dictionary:
 	var turn := ContentGenerator.load_fallback("dialogue_turn")
 	if not NPCMemory.get_mem(npc.id).met:
 		turn.line = npc.get("greeting", turn.line)
 	var reason := str(errors[0]) if not errors.is_empty() else "sin respuesta"
-	turn["error"] = reason.replace("[", "(").replace("]", ")").left(140)  # se muestra con BBCode
+	turn["error"] = reason.replace("[", "(").replace("]", ")").left(140)  # técnico, para el registro
+	turn["error_kind"] = kind  # para AIClient.friendly_error (lo que ve el jugador)
 	return turn
 
 

@@ -108,7 +108,7 @@ func call_refusal(npc_id: String) -> String:
 		return "No llevas el celular."
 	if is_near.call(npc_id):
 		contacted_in_person.emit(npc_id)
-		return "%s está aquí contigo: háblale (E)." % name
+		return "%s está aquí contigo: háblale (%s)." % [name, Controls.label_for("interact")]
 	if _asleep(npc_id):
 		return "%s no contesta. A estas horas debe de estar durmiendo." % name
 	if NPCMemory.refusal_left(npc_id) > 0 or int(NPCMemory.get_mem(npc_id).relationship) <= -45:

@@ -383,7 +383,7 @@ func _complete(q: Dictionary) -> Dictionary:
 		var left := GameState.FRAGMENTS_NEEDED - n
 		reward = "La brújula gana rumbo: faltan %d %s para casa." % [left, "salto" if left == 1 else "saltos"]
 		if GameState.has_all_fragments():
-			reward = "La brújula apunta firme a casa: ya puedes dar el último salto (T)."
+			reward = "La brújula apunta firme a casa: ya puedes dar el último salto (%s)." % Controls.label_for("anchor")
 	else:
 		GameState.change_stat("energy", BONUS_ENERGY)
 		reward = "El Ancla recupera energía (+%d)" % BONUS_ENERGY

@@ -66,6 +66,8 @@ static func examine(player: Node, label: String, pos: Vector3) -> void:
 		return
 	if player.has_method("play_gesture"):
 		player.play_gesture("think", 2.0)
+	if ui and not Settings.use_mock and Settings.has_api_key():  # con IA tarda: que se note que pasa algo
+		ui.toast("Te fijas en %s…" % label.get_slice(" — ", 0).to_lower(), "info")
 	var text := await describe(scene, label, pos)
 	_cache[key] = text
 	if ui:

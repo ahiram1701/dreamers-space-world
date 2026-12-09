@@ -47,6 +47,8 @@ var _open := false
 var _chips: HFlowContainer
 var _history: Array = []
 var _history_i := -1
+var _thinking := ""  # lo que se está haciendo mientras la IA decide (con puntos que se mueven)
+var _thinking_t := 0.0
 
 
 func _ready() -> void:
@@ -73,7 +75,7 @@ func _ready() -> void:
 	col.add_child(row)
 	var title := Label.new()
 	title.text = "¿Qué haces?"
-	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	row.add_child(title)
 	_input = LineEdit.new()
 	_input.placeholder_text = "Por ejemplo: talo el árbol de al lado · le doy la radio a Samir · me siento en el banco"
@@ -92,12 +94,14 @@ func _ready() -> void:
 
 	# Subtítulos de lo que va pasando (no bloquean: moverse cancela)
 	_subtitle = PanelContainer.new()
-	_subtitle.anchor_left = 0.15
-	_subtitle.anchor_right = 0.85
+	# En el centro y por encima de los consejos (abajo del todo) y de la columna de necesidades
+	# (abajo a la izquierda): nada se pisa
+	_subtitle.anchor_left = 0.3
+	_subtitle.anchor_right = 0.7
 	_subtitle.anchor_top = 1.0
 	_subtitle.anchor_bottom = 1.0
-	_subtitle.offset_top = -150
-	_subtitle.offset_bottom = -60
+	_subtitle.offset_top = -186
+	_subtitle.offset_bottom = -96
 	_subtitle.grow_vertical = Control.GROW_DIRECTION_BEGIN  # un texto largo crece hacia arriba, no se sale
 	_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_subtitle.modulate.a = 0.0
@@ -115,7 +119,7 @@ func _ready() -> void:
 	_subtitle_text.fit_content = true
 	_subtitle_text.scroll_active = false
 	_subtitle_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_subtitle_text.add_theme_font_size_override("normal_font_size", 19)
+	_subtitle_text.add_theme_font_size_override("normal_font_size", UITheme.fs("lead"))
 	_subtitle.add_child(_subtitle_text)
 
 
@@ -125,6 +129,14 @@ func is_open() -> bool:
 
 func is_busy() -> bool:
 	return _busy
+
+
+## Aviso de que aún se está haciendo lo anterior (si pulsas F mientras tanto).
+func remind_busy() -> void:
+	_subtitle.modulate.a = 1.0
+	if _thinking.is_empty():
+		return
+	_subtitle_text.text = "[color=#8fb3ff][i]%s[/i][/color]   [color=gray]Aún estás en ello…[/color]" % _thinking
 
 
 func open(prefill: String = "") -> void:
@@ -150,7 +162,7 @@ func _fill_chips() -> void:
 	for idea in ideas.slice(0, 5):
 		var b := Button.new()
 		b.text = idea
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", UITheme.fs("small"))
 		var sb := UITheme.box(Color(UITheme.ACCENT, 0.1), Color(UITheme.ACCENT, 0.3), 14, 6)
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
@@ -205,6 +217,8 @@ func _do() -> void:
 		_history.pop_front()
 	close()  # el jugador vuelve a ver (y puede cancelar moviéndose)
 	_show("[color=#8fb3ff][i]%s[/i][/color]   [color=gray]…[/color]" % what)
+	_thinking = what
+	_thinking_t = 0.0
 	var guess := guess_gesture(what)
 	if performer and WorldAgent.wants_to_create(what):
 		# Crear o cambiar el mundo: el agente creador lo hace con herramientas, paso a paso
@@ -221,7 +235,9 @@ func _do() -> void:
 			Sfx.chime(self)
 			_finish()
 			return
-		_show("[color=#f2a65a]No logras hacerlo: %s[/color]" % str(made.get("error", "")).replace("[", "(").replace("]", ")"))
+		# Fallo de la IA → frase de jugador; si no, el motivo del juego («sin IA solo sé hacer…»)
+		var why: String = AIClient.friendly_error(made) if made.has("kind") else str(made.get("error", ""))
+		_show("[color=#f2a65a]No logras hacerlo: %s[/color]" % why.replace("[", "(").replace("]", ")"))
 		Sfx.deny(self)
 		_finish()
 		return
@@ -233,7 +249,8 @@ func _do() -> void:
 	var steps: Array = r.get("steps", [])
 	var notes := []
 	if not r.ok:
-		_show("[color=#f2a65a]Lo intentas, pero no pasa nada especial. (Sin respuesta de la IA: %s)[/color]" % r.error.replace("[", "(").replace("]", ")"))
+		push_warning("F: " + str(r.get("error", "")))
+		_show("[color=#f2a65a]Lo intentas, pero no pasa nada especial.[/color]  [color=#93a4b8](%s)[/color]" % AIClient.friendly_error(r))
 		Sfx.deny(self)
 		if performer:
 			await performer.perform(ActionPerformer.local_plan(what, performer.scene, guess))
@@ -256,8 +273,17 @@ func _do() -> void:
 	_finish()
 
 
+## Mientras la IA decide: «Lo que haces   ·  ·  ·» con los puntos en movimiento (como en el diálogo).
+func _process(delta: float) -> void:
+	if _thinking.is_empty() or not _busy:
+		return
+	_thinking_t += delta
+	_subtitle_text.text = "[color=#8fb3ff][i]%s[/i][/color]   [color=gray]%s[/color]" % [_thinking, ".".repeat(1 + int(_thinking_t * 3.0) % 3)]
+
+
 func _finish() -> void:
 	_busy = false
+	_thinking = ""
 	await get_tree().create_timer(Settings.read_time(_subtitle_text.get_parsed_text(), 4.0)).timeout
 	if not _busy:
 		var tw := create_tween()
@@ -265,5 +291,6 @@ func _finish() -> void:
 
 
 func _show(text: String) -> void:
+	_thinking = ""
 	_subtitle_text.text = text
 	_subtitle.modulate.a = 1.0

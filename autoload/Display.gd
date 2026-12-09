@@ -10,6 +10,7 @@ var _last_size := Vector2i.ZERO
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # F11 / Alt+Intro también en la pausa
 	apply()
 	get_tree().root.size_changed.connect(_on_resized)
 	Settings.changed.connect(apply)

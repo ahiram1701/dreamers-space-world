@@ -5,6 +5,7 @@ extends CanvasLayer
 ## Muestran las teclas o los botones del mando según con qué estés jugando.
 
 const SHOW_FOR := 6.5
+const MIN_READ := 3.0  # s a la vista para darlo por leído
 
 var player: Player
 
@@ -13,6 +14,7 @@ var _box: PanelContainer
 var _row: HBoxContainer
 var _showing := false
 var _t := 0.0
+var _current := ""  # el consejo que se está viendo
 
 
 func _ready() -> void:
@@ -38,7 +40,7 @@ func _ready() -> void:
 	Body.need_changed.connect(func(_n, v): if v < 40.0: show_once("needs"))
 	GameState.stat_changed.connect(func(_s, _v): if GameState.is_awakened(): show_once("anchor"))
 	get_tree().create_timer(2.0).timeout.connect(func(): show_once("move"))
-	get_tree().create_timer(40.0).timeout.connect(func(): show_once("act"))
+	get_tree().create_timer(15.0).timeout.connect(func(): show_once("act"))  # lo que hace único al juego, pronto
 
 
 ## Cada consejo: partes de texto y teclas (["key", "acción del InputMap"]).
@@ -62,6 +64,8 @@ func _parts(id: String) -> Array:
 			return [["key", "pause"], "Pausa: ahí tienes todos los controles"]
 		"grab":
 			return [["key", "grab"], "coge lo que está suelto (una silla, una caja) y vuelve a dejarlo; lo pesado se empuja andando"]
+		"status":
+			return ["Mantén", ["key", "status"], "para ver cómo estás: comida, agua, descanso…"]
 	return []
 
 
@@ -79,7 +83,15 @@ func _process(delta: float) -> void:
 	if _showing:
 		_t += delta
 		if player and not player.controls_enabled:
-			_t = SHOW_FOR + 1.0  # se abre un panel o una conversación: el consejo se aparta
+			# Se abre un panel o una conversación: el consejo se aparta. Si casi no dio tiempo a
+			# leerlo, vuelve a la cola (solo cuenta como visto lo que se ha podido leer).
+			if _t < MIN_READ:
+				_queue.push_front(_current)
+			else:
+				_mark_seen(_current)
+			_t = SHOW_FOR + 1.0
+		elif _t >= MIN_READ:
+			_mark_seen(_current)
 		if _t > SHOW_FOR:
 			_showing = false
 			UIAnim.hide(_box)
@@ -90,14 +102,22 @@ func _process(delta: float) -> void:
 	var id: String = _queue.pop_front()
 	if id in Settings.seen_hints:
 		return
-	Settings.seen_hints.append(id)
-	Settings.save_settings()
+	_current = id
 	_build(_parts(id))
 	_showing = true
 	_t = 0.0
 	UIAnim.show(_box, Vector2(0, 10))
 	if id == "act":
 		show_once("pause")
+	if id == "needs":
+		show_once("status")
+
+
+func _mark_seen(id: String) -> void:
+	if id.is_empty() or id in Settings.seen_hints:
+		return
+	Settings.seen_hints.append(id)
+	Settings.save_settings()
 
 
 func _build(parts: Array) -> void:
@@ -105,9 +125,10 @@ func _build(parts: Array) -> void:
 		c.queue_free()
 	for p in parts:
 		if p is Array:
-			_row.add_child(UITheme.keycap(p[1] if p[0] == "keys" else Controls.label_for(p[1])))
+			var cap: String = Controls.label_for(p[1]) if p[0] == "key" else ("Stick izq." if Controls.using_gamepad else p[1])
+			_row.add_child(UITheme.keycap(cap))
 		else:
 			var l := Label.new()
 			l.text = p
-			l.add_theme_font_size_override("font_size", 16)
+			l.add_theme_font_size_override("font_size", UITheme.fs("body"))
 			_row.add_child(l)

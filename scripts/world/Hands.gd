@@ -122,7 +122,7 @@ func _ready() -> void:
 	_hint.anchor_bottom = 0.77
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.add_theme_font_size_override("font_size", 18)
+	_hint.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	_hint.add_theme_constant_override("outline_size", 5)
 	_hint.modulate.a = 0.8

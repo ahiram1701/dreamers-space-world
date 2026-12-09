@@ -45,14 +45,14 @@ func _ready() -> void:
 	_buttons.visible = false
 	box.add_child(_buttons)
 
-	_text.text = "[center][font_size=34][b]%s[/b][/font_size]\n[color=#9fd8ff]%s[/color][/center]\n\n%s\n\n\n%s" % [
-		title, ENDING_NAMES.get(ending, ""), epilogue, _credits()]
+	_text.text = "[center][font_size=%d][b]%s[/b][/font_size]\n[color=#9fd8ff]%s[/color][/center]\n\n%s\n\n\n%s" % [
+		UITheme.px("display"), title, ENDING_NAMES.get(ending, ""), epilogue, _credits()]
 	_text.visible_ratio = 0.0
 	var tw := create_tween()
 	tw.tween_property(_text, "visible_ratio", 1.0, clampf(_text.get_total_character_count() * 0.02, 4.0, 18.0))
 	tw.tween_callback(func(): _buttons.visible = true)
 
-	_button("Volver al menú principal", func(): get_tree().change_scene_to_file(MENU))
+	_button("Volver al menú principal", func(): Travel.go(MENU))
 	_button("Seguir jugando", _continue)
 
 

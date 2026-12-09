@@ -109,7 +109,7 @@ func _ready() -> void:
 	scroll.add_child(box)
 	var title := Label.new()
 	title.text = {"new": "Tu personaje", "body": "Tu cuerpo", "hair": "Peluquería", "wardrobe": "Tu armario", "shop": "Tienda de ropa"}.get(mode, "Tu aspecto")
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", UITheme.fs("title"))
 	title.add_theme_font_override("font", UITheme.font_bold)
 	box.add_child(title)
 	match mode:
@@ -157,6 +157,15 @@ func _ready() -> void:
 		_go.grab_focus.call_deferred()
 
 
+## Esc o B: volver atrás, como el botón (sin que el nombre a medio escribir se lo trague: un LineEdit
+## con foco suelta Esc).
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("back") or event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		cancelled.emit()
+		queue_free()
+
+
 func _fig() -> String:
 	return "feminine" if look.get("figure", "") == "feminine" else "masculine"
 
@@ -172,7 +181,7 @@ func _note(parent: Node, text: String) -> void:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	l.add_theme_color_override("font_color", UITheme.MUTED)
 	parent.add_child(l)
 

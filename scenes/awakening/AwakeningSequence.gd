@@ -85,8 +85,8 @@ func play() -> void:
 
 	# 4. La única decisión (solo si el vecino está aquí de verdad)
 	var anchor: Dictionary = _data.get("anchor", {})
-	_panel.present("[font_size=24][b]%s[/b][/font_size]\n\n[color=#9fd8ff]En tu mano: [b]%s[/b][/color]\n%s" % [
-		_data.get("title", "3:33"), anchor.get("name", "la brújula"), anchor.get("description", "")],
+	_panel.present("[font_size=%d][b]%s[/b][/font_size]\n\n[color=#9fd8ff]En tu mano: [b]%s[/b][/color]\n%s" % [
+		UITheme.px("title"), _data.get("title", "3:33"), anchor.get("name", "la brújula"), anchor.get("description", "")],
 		"La brecha tira de ti. ¿Qué haces?", _data.choices.map(func(c): return c.text))
 	_panel.chosen.connect(_choose, CONNECT_ONE_SHOT)
 
@@ -332,7 +332,7 @@ func _jump() -> void:
 		"La brújula gira sin parar", "Caes sin caer", "Algo te suelta lejos de casa"]), true)
 	var r := await Travel.jump_new()
 	if r.ok:
-		get_tree().change_scene_to_file(Travel.scene_for(r.location_id))
+		Travel.go(Travel.scene_for(r.location_id))
 		return
 	# El Despertar ya está aplicado: solo hay que reintentar el salto (o hacerlo luego con T)
 	_loading.hide_loading()

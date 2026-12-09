@@ -244,18 +244,27 @@ func _after_dialogue(npc_id: String) -> void:
 func _update_objective() -> void:
 	var p := _progress()
 	if GameState.is_awakened():
-		_set_objective("Bahía de las Horas · Pulsa T para usar el Ancla")
+		_set_objective("Bahía de las Horas · Pulsa %s para usar el Ancla" % Controls.label_for("anchor"))
 	elif p.awakening_ready:
 		if is_awakening_hour(WorldClock.hour()):
 			_set_objective("Son las %s: ve a la puerta del faro, ya." % WorldClock.text())
 		else:
-			_set_objective("Ve a la puerta del faro a las 3:33 a. m. (puedes dormir o esperar hasta esa hora)")
+			# Qué hacer y cómo no quedarse esperando horas (nadie lo adivina)
+			_set_objective("Ve a la puerta del faro a las 3:33 a. m.\nPara no esperar: duerme en una cama o pulsa %s y escribe «duermo hasta las 3:30 am»." % Controls.label_for("act"))
 	else:
 		var left := PackedStringArray()
+		var met := PackedStringArray()
 		for id in _schedules:
-			if not (id in p.talked):
-				left.append(str(WorldDB.get_entity("npc", id).get("name", "?")).split(" ")[0])
-		_set_objective("Habla con Marina, Teo y Samir (%d/%d) · falta: %s" % [_base_talked(p), _schedules.size(), ", ".join(left)])
+			var first := str(WorldDB.get_entity("npc", id).get("name", "?")).split(" ")[0]
+			if id in p.talked:
+				met.append("✓ " + first)
+			else:
+				left.append(first)
+		var who := ", ".join(left.slice(0, -1)) + " y " + left[-1] if left.size() > 1 else ", ".join(left)
+		var line := "Conoce a tus vecinos (%d/%d) · falta: %s" % [_base_talked(p), _schedules.size(), who]
+		if not met.is_empty():
+			line += "\n" + "   ".join(met)
+		_set_objective(line)
 
 
 ## Cuántos de tus vecinos de siempre (los del Acto 0) te conocen ya.

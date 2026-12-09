@@ -273,6 +273,9 @@ func _on_interact(target: Node) -> void:
 			_wake(target)
 		_start_dialogue(target)
 	elif target is Interactable:
+		if not target.enabled:  # se ve, pero no se puede (y se dice por qué)
+			_ui.toast(target.disabled_reason)
+			return
 		target.use(_player)
 	elif target is Boat:
 		target._on_use(_player)
@@ -2260,13 +2263,13 @@ func travel_to(location_id: String) -> String:
 			return str(r.error)
 		_player.riding = null
 		WorldDB.flush()
-		get_tree().change_scene_to_file(Travel.scene_for(location_id))
+		Travel.go(Travel.scene_for(location_id))
 		return "Despegas y el piloto automático te lleva a %s." % nm
 	if GameState.is_awakened() and GameState.can_travel(location_id):
 		var r := Travel.go_to(location_id)
 		if r.ok:
 			WorldDB.flush()
-			get_tree().change_scene_to_file(Travel.scene_for(location_id))
+			Travel.go(Travel.scene_for(location_id))
 			return "El Ancla vibra y el mundo se pliega: llegas a %s." % nm
 		return str(r.error)
 	return "No tienes cómo ir a %s desde aquí: ni nave cerca ni energía en el Ancla." % nm
@@ -2319,7 +2322,7 @@ func launch_ship(ship: Node3D) -> void:
 		_player.riding = null
 	Travel.launch(e, aboard)
 	WorldDB.flush()
-	get_tree().change_scene_to_file(Travel.SPACE_SCENE)
+	Travel.go(Travel.SPACE_SCENE)
 
 
 ## Lo que hay a la vista alrededor de `pos` (para la IA: solo puede mencionar lo que está aquí).

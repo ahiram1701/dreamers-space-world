@@ -176,7 +176,7 @@ func _arrival_shot() -> void:
 	await cut.shot(p - dir * 14.0 + Vector3(0, 9.0, 0), p + dir * 20.0, 0.0)
 	cut.shot(p - dir * 5.0 + Vector3(0, 2.6, 0), look + dir * 6.0, 3.0)
 	var who := WorldDB.get_entity("location", _location_id)
-	await cut.line("%s\n[color=#9fd8ff][font_size=16]%s[/font_size][/color]" % [who.get("name", "?"), _rumbo_text()])
+	await cut.line("%s\n[color=#9fd8ff][font_size=%d]%s[/font_size][/color]" % [who.get("name", "?"), UITheme.px("body"), _rumbo_text()])
 	await cut.finish()
 
 

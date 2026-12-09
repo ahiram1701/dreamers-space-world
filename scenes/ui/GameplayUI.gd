@@ -86,8 +86,17 @@ func _ready() -> void:
 	for panel in [anchor, inventory, pause, actions, phone, stash]:
 		panel.opened.connect(block.bind(true, str(panel.get_script().resource_path.get_file())))
 		panel.closed.connect(block.bind(false, str(panel.get_script().resource_path.get_file())))
-	pause.opened.connect(func(): WorldClock.paused = true)   # la pausa pausa el mundo (reloj, necesidades, encargos)
-	pause.closed.connect(func(): WorldClock.paused = false)
+	# La pausa lo para todo: reloj y necesidades, y también la gente, los coches y la física (el
+	# menú, los ajustes, la música y las respuestas de la IA siguen: van en PROCESS_MODE_ALWAYS)
+	pause.opened.connect(func():
+		WorldClock.paused = true
+		get_tree().paused = true)
+	pause.closed.connect(func():
+		WorldClock.paused = false
+		get_tree().paused = false)
+	tree_exiting.connect(func(): if get_tree(): get_tree().paused = false)  # (salir con la pausa puesta)
+	actions.opened.connect(func(): hud.lift_vitals(120.0))  # la barra de F no tapa las necesidades
+	actions.closed.connect(func(): hud.lift_vitals(0.0))
 	inventory.message.connect(toast)
 	inventory.action_requested.connect(func(text): if not actions.is_busy() and not _talking(): actions.open(text))
 
@@ -157,7 +166,7 @@ func refresh_tracker() -> void:
 		lines.append("De vuelta en casa" if GameState.ending().is_empty() else "Has vuelto a casa. Puedes seguir viajando cuando quieras.")
 	elif GameState.is_awakened() and GameState.ending().is_empty():
 		if GameState.has_all_fragments():
-			lines.append("La brújula apunta firme a casa — usa el Ancla (T) para el último salto")
+			lines.append("La brújula apunta firme a casa — usa el Ancla (%s) para el último salto" % Controls.label_for("anchor"))
 		else:
 			var left := GameState.FRAGMENTS_NEEDED - GameState.fragments()
 			var hint := " · habla con la gente del lugar" if not q.is_empty() and q.status == "offered" else ""
@@ -171,6 +180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if phone.is_open():
 			phone.close()
+		elif stash.is_open():
+			stash.close()
 		elif actions.is_open():
 			actions.close()
 		elif inventory.is_open():
@@ -203,7 +214,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				toast("No llevas el celular encima.", "warn")
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("act"):
-		if _blocks == 0 and not actions.is_busy():
+		if _blocks == 0 and actions.is_busy():
+			actions.remind_busy()  # no se ignora sin más: se dice que aún está en ello
+			get_viewport().set_input_as_handled()
+		elif _blocks == 0:
 			actions.open()
 			get_viewport().set_input_as_handled()
 
@@ -264,7 +278,7 @@ func _unanchor() -> void:
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_theme_font_size_override("font_size", 22)
+	text.add_theme_font_size_override("font_size", UITheme.fs("heading"))
 	text.text = "Te has desanclado.\n\nDurante un instante estás en mil ramas a la vez.\nEl Ancla tira de ti y te recompone, pero algo se queda atrás."
 	layer.add_child(text)
 	await get_tree().create_timer(4.0).timeout

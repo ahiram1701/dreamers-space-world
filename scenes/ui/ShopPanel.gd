@@ -32,7 +32,7 @@ func _ready() -> void:
 	root.add_child(center)
 	var panel := PanelContainer.new()
 	UIStyle.apply(panel)
-	panel.custom_minimum_size = Vector2(600, 400)
+	panel.custom_minimum_size = UITheme.panel_size(Vector2(600, 400))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -41,7 +41,7 @@ func _ready() -> void:
 	box.add_child(head)
 	var t := Label.new()
 	t.text = title
-	t.add_theme_font_size_override("font_size", 22)
+	t.add_theme_font_size_override("font_size", UITheme.fs("heading"))
 	t.add_theme_font_override("font", UITheme.font_bold)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
@@ -54,7 +54,7 @@ func _ready() -> void:
 	head.add_child(close_btn)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size.y = 300
+	scroll.custom_minimum_size.y = UITheme.panel_size(Vector2(0, 400)).y - 100
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	_list = VBoxContainer.new()
@@ -84,7 +84,7 @@ func _rebuild() -> void:
 		info.add_child(name)
 		var lore := Label.new()
 		lore.text = str(entry.get("lore", ""))
-		lore.add_theme_font_size_override("font_size", 13)
+		lore.add_theme_font_size_override("font_size", UITheme.fs("small"))
 		lore.add_theme_color_override("font_color", UITheme.MUTED)
 		lore.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(lore)

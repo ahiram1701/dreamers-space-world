@@ -3,6 +3,63 @@
 Todos los cambios relevantes del proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.16.0] - 2026-12-08
+
+### Cambiado
+- **Letra más fácil de leer.** El juego trae su propia fuente, Atkinson Hyperlegible, pensada para leerse bien también con poca vista. Antes usaba la del sistema, que cambiaba de un ordenador a otro. Los signos que le faltan salen con la del sistema.
+  - Ningún texto que se lee jugando baja de 15 px. Antes las necesidades y algunas notas iban a 11-13 px. Solo el contador de FPS es más pequeño.
+  - El «Tamaño del texto» de Ajustes llega ya a todo: el mapa del sistema, el mapa del celular, el final y los títulos de las escenas.
+  - La tienda y el baúl crecen con el texto grande sin salirse de la ventana.
+- **Los avisos dicen la tecla de verdad.** Antes, con mando, «[E] Entrar» seguía diciendo E, y otros diez textos llevaban la tecla escrita a mano. Ahora salen la tecla o el botón del aparato con el que juegas, y cambian al momento si coges el mando. Las teclas se nombran en español (Mayús, Esc, flechas).
+- **El aviso de usar** va en una tarjeta con la tecla dibujada, y un aro marca encima del objeto lo que hará <kbd>E</kbd>.
+  - Lo que no se puede usar sale en gris con el motivo, por ejemplo una mata ya recogida: «Sin fruto: vuelve a salir en unos días».
+  - Examinar sale antes al pararte a mirar algo (0.25 s en vez de 0.5).
+- **La pausa lo para todo.** Antes solo paraba el reloj, y la gente, los coches y la física seguían detrás del menú. La música y las respuestas de la IA que ya venían siguen.
+- **Ajustes:**
+  - Todo se ve al momento mientras lo cambias.
+  - Al cerrar con cambios, pregunta si guardarlos. «Descartar» lo deja todo como estaba; antes la música se quedaba cambiada sin guardar.
+  - Nuevo botón «Volver a ver los consejos».
+- **Avisos de la esquina:**
+  - Como mucho tres a la vez (eran cuatro).
+  - El mismo aviso repetido suma «×2», «×3»… en vez de apilar tarjetas iguales.
+  - El dinero que pagas o cobras va en la misma tarjeta que lo que lo causó.
+  - Ocupan un tercio de la pantalla y crecen con ella.
+- **Cómo estás.** Mantén <kbd>Tab</kbd> (R3 en el mando) para ver todas tus barras con su valor.
+  - «Energía» se llama ahora «Descanso», para no confundirla con la carga del Ancla.
+  - El objetivo, ya leído, se queda más visible (70 %, antes 35 %).
+- **El primer objetivo explica cómo seguir:**
+  - Dice con quién falta hablar y marca con ✓ a quien ya conoces.
+  - Al esperar a las 3:33, sugiere dormir en una cama o escribir con <kbd>F</kbd> «duermo hasta las 3:30 am».
+- **Consejos:**
+  - El de <kbd>F</kbd> sale a los 15 s, no a los 40.
+  - Un consejo solo cuenta como visto si ha estado al menos 3 s a la vista; si se cierra antes por abrir un panel, vuelve a salir.
+  - Con mando, el de moverse dice «Stick izq.» en vez de WASD.
+- El piloto automático de la nave pasa de <kbd>G</kbd> a <kbd>P</kbd>: <kbd>G</kbd> es coger.
+- **La parte de abajo de la pantalla ya no se pisa.** Los subtítulos de lo que haces con <kbd>F</kbd> van encima de los consejos, y las necesidades suben cuando se abre la barra de <kbd>F</kbd>.
+
+### Corregido
+- **Dentro de la partida, la interfaz no llevaba el estilo del juego.** El HUD, la pausa, los ajustes, el baúl, las pantallas de carga y los diálogos caían al aspecto por defecto de Godot, con otra letra y otros botones. El estilo no pasaba a través de las capas de pantalla. Ahora todo usa la misma letra y los mismos botones que el menú principal.
+- **El juego se congelaba al cambiar de lugar.** Pasaba al empezar, al continuar, al viajar, al despegar y al salir al menú. Ahora sale una pantalla de carga con su barra mientras se monta el lugar.
+- **Esperar a la IA:**
+  - Se ve cuánto lleva («Esperando a la IA… 0:12»).
+  - Si tarda más de 20 s, se puede «Seguir sin IA» y se usa el texto de respaldo.
+  - Mientras decide lo que haces con <kbd>F</kbd>, los puntos se mueven. Si pulsas <kbd>F</kbd> otra vez, te dice que aún estás en ello en vez de no hacer nada.
+  - Al examinar algo con IA, primero sale «Te fijas en…».
+- **Despedirse se podía solo con Esc** mientras la otra persona pensaba: el botón estaba apagado. Ahora siempre funciona, y con el mando, B también despide.
+- **Los errores de la IA salían en bruto** («HTTP 503: …», «Error de red (4)») o como una nota diminuta en cada frase. Ahora se dicen en palabras de jugador («Sin conexión con la IA: se usan textos de respaldo», «La clave de la IA no es válida»). En la conversación salen en una sola línea fija con un botón «Ajustes de la IA» que abre esa pestaña.
+- **Sin IA o en modo sin conexión,** el menú principal y la pausa lo dicen. Si falta la clave, Ajustes se abre en la pestaña IA.
+- **Mando y teclado en los menús:**
+  - El menú principal, los ajustes, el Ancla, las decisiones, la lista de partidas y el mapa del sistema no tenían nada elegido: con mando no se podía ni empezar. Ahora siempre hay un botón elegido.
+  - Al borrar una partida, el botón elegido es «Cancelar».
+  - En las decisiones, la primera opción se elige cuando el texto ya se ve entero, así Espacio no elige sin haber leído.
+  - El mapa del sistema se maneja con ←/→ y «Ir allí».
+- **Esc:**
+  - Esc no cerraba el baúl, ni los ajustes abiertos desde la pausa, ni el creador de personaje, ni la lista de partidas. Ahora sí, y B en el mando igual.
+  - En la pausa, Esc cierra primero la tabla de controles.
+  - Un toque de Esc ya no se salta la escena del Despertar: hay que mantenerlo 1 s, con una barra que se llena.
+- Usar un interruptor con <kbd>E</kbd> no decía nada. Ahora dice «Enciendes la luz.» y similares.
+- **Tabla de controles de la pausa:** le faltaban los controles del vehículo y de la nave, y el estado. Va por apartados (A pie, Conduciendo, En la nave), y lo que no tiene botón en el mando sale como «—» en vez de repetir la tecla.
+
 ## [0.15.0] - 2026-11-20
 
 ### Corregido

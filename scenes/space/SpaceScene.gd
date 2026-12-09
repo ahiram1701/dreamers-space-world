@@ -328,7 +328,7 @@ func _ui() -> void:
 	add_child(layer)
 	_hud = Label.new()
 	_hud.position = Vector2(24, 20)
-	_hud.add_theme_font_size_override("font_size", 18)
+	_hud.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	_hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	_hud.add_theme_constant_override("outline_size", 6)
 	layer.add_child(_hud)
@@ -339,12 +339,12 @@ func _ui() -> void:
 	_prompt.offset_left = -300
 	_prompt.offset_right = 300
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.add_theme_font_size_override("font_size", 22)
+	_prompt.add_theme_font_size_override("font_size", UITheme.fs("heading"))
 	_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
 	_prompt.add_theme_constant_override("outline_size", 8)
 	layer.add_child(_prompt)
 	_marker = Label.new()
-	_marker.add_theme_font_size_override("font_size", 20)
+	_marker.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	_marker.add_theme_color_override("font_color", Color("#9fe0ff"))
 	_marker.add_theme_color_override("font_outline_color", Color.BLACK)
 	_marker.add_theme_constant_override("outline_size", 6)
@@ -357,7 +357,7 @@ func _ui() -> void:
 	_toast.offset_right = 360
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_toast.add_theme_font_size_override("font_size", 20)
+	_toast.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	_toast.add_theme_color_override("font_color", Color("#ffe6a8"))
 	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
 	_toast.add_theme_constant_override("outline_size", 6)
@@ -374,7 +374,8 @@ func _ui() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if ship: ship.piloted = true)
 	var help := Label.new()
-	help.text = "Ratón apuntar · W/S empujar · A/D alabear · Shift crucero · X frenar · Tab destino · M mapa · G piloto automático · V cabina · Z asistencia · E aterrizar · F hacer algo · Esc menú"
+	help.text = _help_text()
+	Controls.device_changed.connect(func(_g): if is_instance_valid(help): help.text = _help_text())
 	help.anchor_top = 1.0
 	help.anchor_bottom = 1.0
 	help.position = Vector2(24, -40)
@@ -704,7 +705,7 @@ func _process(delta: float) -> void:
 		if ship.hull <= 0.0 and ship.fuel > 0.0:
 			_prompt.text = "Casco crítico: la nave apenas responde. Aterriza para repararla."
 	elif StarSystem.can_land(_near):
-		_prompt.text = "[E] %s %s — %s" % ["Acoplarte a" if _near.kind == "station" else "Aterrizar en", _near.name, StarSystem.describe(_near)]
+		_prompt.text = "[%s] %s %s — %s" % [Controls.label_for("interact"), "Acoplarte a" if _near.kind == "station" else "Aterrizar en", _near.name, StarSystem.describe(_near)]
 	else:
 		_prompt.text = "%s: %s" % [_near.name, StarSystem.describe(_near)]
 
@@ -760,7 +761,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_land(str(_near.name))
 	elif event.is_action_pressed("pause"):
 		WorldDB.flush()
-		get_tree().change_scene_to_file("res://scenes/main_menu/MainMenu.tscn")
+		Travel.go("res://scenes/main_menu/MainMenu.tscn")
 
 
 ## Una flecha en pantalla hacia el destino (o en el borde, si queda detrás o fuera).
@@ -1042,4 +1043,15 @@ func _land(planet_name: String) -> void:
 		_landing = false
 		return
 	WorldDB.flush()
-	get_tree().change_scene_to_file(Travel.scene_for(r.location_id))
+	Travel.go(Travel.scene_for(r.location_id))
+
+
+## La línea de controles de la nave, con las teclas o botones del aparato con el que juegas.
+func _help_text() -> String:
+	var L := func(a: String) -> String: return Controls.label_for(a)
+	if Controls.using_gamepad:
+		return "Sticks: apuntar y empujar · %s crucero · %s piloto automático · %s mapa · %s aterrizar · %s hacer algo · %s menú" % [
+			L.call("run"), L.call("autopilot"), L.call("map"), L.call("interact"), L.call("act"), L.call("pause")]
+	return "Ratón apuntar · W/S empujar · A/D alabear · %s crucero · %s frenar · %s destino · %s mapa · %s piloto automático · %s cabina · %s asistencia · %s aterrizar · %s hacer algo · %s menú" % [
+		L.call("run"), L.call("ship_brake"), L.call("next_target"), L.call("map"), L.call("autopilot"), L.call("cockpit_view"),
+		L.call("flight_assist"), L.call("interact"), L.call("act"), L.call("pause")]

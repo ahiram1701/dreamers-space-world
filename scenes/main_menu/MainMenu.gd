@@ -49,7 +49,7 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "Dreamer's Space World"
-	title.add_theme_font_size_override("font_size", 52)
+	title.add_theme_font_size_override("font_size", UITheme.fs("hero"))
 	title.add_theme_font_override("font", UITheme.font_bold)
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	title.add_theme_constant_override("shadow_offset_y", 3)
@@ -57,31 +57,30 @@ func _ready() -> void:
 	var sub := Label.new()
 	sub.text = "Todos empiezan igual. Nadie termina en el mismo universo."
 	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
-	sub.add_theme_font_size_override("font_size", 18)
+	sub.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	_main_box.add_child(sub)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 18
 	_main_box.add_child(gap)
 
-	_button(_main_box, "Nueva vida", _on_new)
+	_first = _button(_main_box, "Nueva vida", _on_new)
 	var cont := _button(_main_box, "Continuar", _on_continue)
 	cont.disabled = WorldDB.last_world_id().is_empty()
 	var saves := _button(_main_box, "Partidas", _show_saves)
 	saves.disabled = WorldDB.list_worlds().is_empty()
-	_button(_main_box, "Ajustes", func(): add_child(SettingsPanel.new()))
-	_button(_main_box, "Herramientas de desarrollo", func(): get_tree().change_scene_to_file(DEV))
+	_button(_main_box, "Ajustes", _open_settings)
+	_button(_main_box, "Herramientas de desarrollo", func(): Travel.go(DEV))
 	_button(_main_box, "Salir", func(): WorldDB.flush(); Sfx.quit_game(get_tree()))
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_color_override("font_color", Color("#f2a65a"))
+	_status.add_theme_color_override("font_color", UITheme.WARN)
 	_main_box.add_child(_status)
-	if not Settings.use_mock and not Settings.has_api_key():
-		_status.text = "Sin API key: la IA usará respuestas de respaldo. Configúrala en Ajustes."
+	_refresh_status()
 
 	var saves_title := Label.new()
 	saves_title.text = "Tus partidas (cada una es un multiverso distinto)"
-	saves_title.add_theme_font_size_override("font_size", 22)
+	saves_title.add_theme_font_size_override("font_size", UITheme.fs("heading"))
 	_saves_box.add_child(saves_title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = 380
@@ -107,18 +106,60 @@ func _ready() -> void:
 		Updater.check()  # una vez por sesión; al volver al menú se reutiliza el resultado
 	else:
 		_on_update_state(Updater.state)
+	_focus_main()
+
+
+var _first: Button
+
+
+## Lo que hay que saber antes de jugar: si la IA no está (o está en modo sin conexión).
+func _refresh_status() -> void:
+	if Settings.use_mock:
+		_status.text = "Sin IA: modo sin conexión, con textos de respaldo (se cambia en Ajustes → IA)."
+	elif not Settings.has_api_key():
+		_status.text = "Sin clave de la IA: el mundo usará textos de respaldo. Ponla en Ajustes → IA."
+	else:
+		_status.text = ""
+
+
+func _open_settings() -> void:
+	var p := SettingsPanel.new()
+	if not Settings.use_mock and not Settings.has_api_key():
+		p.start_tab = "IA"  # lo que falta, a la vista
+	add_child(p)
+	p.closed.connect(func():
+		_refresh_status()
+		_focus_main())
+
+
+## Con mando o teclado, siempre hay un botón elegido: Continuar si se puede, si no Nueva vida.
+func _focus_main() -> void:
+	if not is_inside_tree() or not _main_box.visible:
+		return
+	for b in _main_box.get_children():
+		if b is Button and not b.disabled and b.text == "Continuar":
+			b.grab_focus.call_deferred()
+			return
+	_first.grab_focus.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if (event.is_action_pressed("ui_cancel") or event.is_action_pressed("back")) and _saves_box.visible:
+		get_viewport().set_input_as_handled()
+		_hide_saves()
 
 
 ## Nueva vida: primero creas a tu personaje (nombre, hombre o mujer, aspecto) y luego empieza.
 func _on_new() -> void:
 	var creator := CharacterCreator.new()
 	add_child(creator)
+	creator.cancelled.connect(_focus_main)
 	creator.done.connect(func(look: Dictionary, player_name: String):
 		WorldDB.create_world("Mundo de " + player_name)
 		PlayerProfile.set_player_name(player_name)
 		PlayerLook.save(look)
 		PlayerLook.start_clothes(look)  # la ropa que llevas (y una muda en el armario de casa)
-		get_tree().change_scene_to_file(Travel.TOWN_SCENE))
+		Travel.go(Travel.TOWN_SCENE))
 
 
 func _on_continue() -> void:
@@ -127,7 +168,7 @@ func _on_continue() -> void:
 
 func _load(world_id: String) -> void:
 	if WorldDB.load_world(world_id):
-		get_tree().change_scene_to_file(Travel.scene_for(GameState.current_location()))
+		Travel.go(Travel.scene_for(GameState.current_location()))
 	else:
 		_status.text = "No se pudo cargar la partida."
 
@@ -157,6 +198,11 @@ func _show_saves() -> void:
 		row.add_child(del)
 	_main_box.visible = false
 	_saves_box.visible = true
+	for row in _saves_list.get_children():  # con mando: la primera partida, lista para Cargar
+		for b in row.get_children():
+			if b is Button and not row.is_queued_for_deletion():
+				b.grab_focus.call_deferred()
+				return
 
 
 func _confirm_delete(world_id: String, world_name: String) -> void:
@@ -168,6 +214,7 @@ func _confirm_delete(world_id: String, world_name: String) -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(_delete.bind(world_id))
 	dialog.popup_centered()
+	dialog.get_cancel_button().grab_focus.call_deferred()  # lo seguro, elegido por defecto
 
 
 func _delete(world_id: String) -> void:
@@ -181,6 +228,7 @@ func _delete(world_id: String) -> void:
 func _hide_saves() -> void:
 	_saves_box.visible = false
 	_main_box.visible = true
+	_focus_main()
 
 
 func _build_update_banner() -> void:

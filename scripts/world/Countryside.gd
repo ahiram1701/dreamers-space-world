@@ -545,6 +545,8 @@ static func _set_picked(holder: Node3D, picked: bool) -> void:
 	var it := holder.get_node_or_null("Recoger")
 	if it:
 		it.enabled = not picked
+		# (solo la mata que sigue ahí, sin fruto; lo que desaparece no avisa de nada)
+		it.disabled_reason = "Sin fruto: vuelve a salir en unos días" if picked and holder.has_meta("forage_bare") else ""
 	if holder.has_meta("forage_bare"):
 		return
 	holder.visible = not picked
@@ -613,7 +615,7 @@ func _process(delta: float) -> void:
 		if float(_fishing.t) <= 0.0:
 			_fishing.bite = 1.4
 			Sfx.at(self, "step_water", player.global_position + Vector3(0, 0.2, 0))
-			_toast("¡Pica! ¡Ahora! (E)")
+			_toast("¡Pica! ¡Ahora! (%s)" % Controls.label_for("interact"))
 	else:
 		_fishing.bite = float(_fishing.bite) - delta
 		if Input.is_action_just_pressed("interact"):

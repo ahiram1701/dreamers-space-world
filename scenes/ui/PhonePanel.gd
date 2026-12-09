@@ -53,12 +53,12 @@ func _ready() -> void:
 	var status := HBoxContainer.new()
 	col.add_child(status)
 	_clock = Label.new()
-	_clock.add_theme_font_size_override("font_size", 13)
+	_clock.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	_clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.add_child(_clock)
 	var battery := Label.new()
 	battery.text = "4G  ▮▮▮▯"
-	battery.add_theme_font_size_override("font_size", 12)
+	battery.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	battery.add_theme_color_override("font_color", UITheme.MUTED)
 	status.add_child(battery)
 	var head := HBoxContainer.new()
@@ -69,7 +69,7 @@ func _ready() -> void:
 	_back.pressed.connect(_home)
 	head.add_child(_back)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 20)
+	_title.add_theme_font_size_override("font_size", UITheme.fs("lead"))
 	_title.add_theme_font_override("font", UITheme.font_bold)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
@@ -132,7 +132,7 @@ func _home() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	_screen.add_child(grid)
 	var unread := Phone.unread()
-	for app in [["Mensajes" + (" (%d)" % unread if unread > 0 else ""), _show_messages, Color("#7ee08a")],
+	for app in [["Mensajes" + (" (%d)" % unread if unread > 0 else ""), _show_messages, UITheme.GOOD],
 			["Contactos", _show_contacts, UITheme.ACCENT], ["Banco", _show_bank, UITheme.MONEY], ["Mapa", _show_map, Color("#ef9a9a")]]:
 		var b := Button.new()
 		b.text = app[0]
@@ -150,7 +150,7 @@ func _home() -> void:
 	hint.text = Jobs.describe() if Jobs.has_job() else "Sin trabajo. Puedes pedirlo hablando con la gente."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", UITheme.MUTED)
-	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	_screen.add_child(hint)
 
 
@@ -281,7 +281,7 @@ func _bubble(text: String, mine: bool) -> void:
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 220
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	p.add_child(l)
 
 
@@ -310,7 +310,7 @@ func _show_bank() -> void:
 	_back.visible = true
 	var bal := Label.new()
 	bal.text = Wallet.text()
-	bal.add_theme_font_size_override("font_size", 40)
+	bal.add_theme_font_size_override("font_size", UITheme.fs("display"))
 	bal.add_theme_font_override("font", UITheme.font_bold)
 	bal.add_theme_color_override("font_color", UITheme.MONEY)
 	_screen.add_child(bal)
@@ -390,9 +390,9 @@ class MapView extends Control:
 		var font := get_theme_default_font()
 		for n in places:
 			var m: Vector2 = to_map.call(Vector2(places[n].x, places[n].z))
-			draw_circle(m, 4.0, Color("#73d9ff"))
-			draw_string(font, m + Vector2(6, 4), str(n).capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.8))
+			draw_circle(m, 4.0, UITheme.ACCENT)
+			draw_string(font, m + Vector2(6, 4), str(n).capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px("small"), Color(1, 1, 1, 0.8))
 		if player:
 			var me: Vector2 = to_map.call(Vector2(player.global_position.x, player.global_position.z))
-			draw_circle(me, 6.0, Color("#ffd27a"))
-			draw_string(font, me + Vector2(8, -6), "Tú", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#ffd27a"))
+			draw_circle(me, 6.0, UITheme.MONEY)
+			draw_string(font, me + Vector2(8, -6), "Tú", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px("small"), UITheme.MONEY)

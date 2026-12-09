@@ -27,7 +27,7 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.text = "Dreamer's Space World — Generador de mundo (dev)"
-	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_size_override("font_size", UITheme.fs("heading"))
 	root.add_child(title)
 
 	var cfg := HBoxContainer.new()
@@ -48,7 +48,7 @@ func _build_ui() -> void:
 	cfg.add_child(save)
 	var back := Button.new()
 	back.text = "Menú"
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu/MainMenu.tscn"))
+	back.pressed.connect(func(): Travel.go("res://scenes/main_menu/MainMenu.tscn"))
 	cfg.add_child(back)
 
 	var gen := HBoxContainer.new()

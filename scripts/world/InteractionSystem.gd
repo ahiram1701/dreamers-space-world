@@ -23,26 +23,61 @@ var target: Node = null
 
 var _candidates: Array[Node] = []
 var _still_t := 0.0   # cuánto llevas casi quieto (los avisos de «Examinar» solo salen así)
-var _prompt: Label
+var _prompt: Label          # lo que harías («Hablar con Marina»)
+var _card: PanelContainer   # la tarjeta del aviso: [tecla] + texto
+var _key_box: HBoxContainer  # donde va la tecla (cambia si juegas con mando)
+var _key_for := ""          # para qué aparato está dibujada la tecla ahora
+var _marker: Panel          # un aro sobre lo que tienes elegido: E hará eso
 var _layer: CanvasLayer
+const STILL_TO_EXAMINE := 0.25  # s quieto para que salga «Examinar» (andando no molesta)
 
 
 func _ready() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 5
 	add_child(_layer)
+	_card = PanelContainer.new()
+	_card.anchor_left = 0.5
+	_card.anchor_right = 0.5
+	_card.anchor_top = 0.72
+	_card.anchor_bottom = 0.72
+	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := UITheme.box(Color(UITheme.BG, 0.72), Color(UITheme.ACCENT, 0.35), 10, 8)
+	style.content_margin_left = 10
+	style.content_margin_right = 14
+	_card.add_theme_stylebox_override("panel", style)
+	_card.visible = false
+	_layer.add_child(_card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_card.add_child(row)
+	_key_box = HBoxContainer.new()
+	row.add_child(_key_box)
 	_prompt = Label.new()
-	_prompt.anchor_left = 0.5
-	_prompt.anchor_right = 0.5
-	_prompt.anchor_top = 0.72
-	_prompt.anchor_bottom = 0.72
-	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.add_theme_font_size_override("font_size", 22)
-	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	_prompt.add_theme_constant_override("outline_size", 6)
-	_prompt.visible = false
-	_layer.add_child(_prompt)
+	_prompt.add_theme_font_size_override("font_size", UITheme.fs("lead"))
+	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_prompt)
+	_marker = Panel.new()
+	_marker.size = Vector2(18, 18)
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ring := UITheme.box(Color(0, 0, 0, 0), UITheme.ACCENT, 9, 0, 2)
+	ring.shadow_color = Color(0, 0, 0, 0.5)
+	ring.shadow_size = 2
+	_marker.add_theme_stylebox_override("panel", ring)
+	_marker.visible = false
+	_layer.add_child(_marker)
+
+
+## La tecla de usar, dibujada para el aparato con el que juegas (E o X).
+func _refresh_key() -> void:
+	var key := Controls.label_for("interact")
+	if key == _key_for:
+		return
+	_key_for = key
+	for c in _key_box.get_children():
+		c.queue_free()
+	_key_box.add_child(UITheme.keycap(key))
 
 
 func add_candidate(node: Node) -> void:
@@ -65,10 +100,30 @@ func _physics_process(_delta: float) -> void:
 		target = best
 		target_changed.emit(target)
 	var show := target != null and player.controls_enabled and player.riding == null
-	_prompt.visible = show
-	if show:
-		_prompt.text = "[E]  " + str(target.call("interaction_prompt"))
-		_prompt.modulate.a = 0.7 if _is_quiet(target) else 1.0  # examinar: más tenue
+	_card.visible = show
+	_marker.visible = false
+	if not show:
+		return
+	_refresh_key()
+	var off := _is_disabled(target)
+	var text := str(target.call("interaction_prompt"))
+	if off:  # se ve, pero no se puede: en gris y con el motivo
+		text = "%s · %s" % [text, str(target.get("disabled_reason"))]
+	_prompt.text = text
+	_prompt.add_theme_color_override("font_color", UITheme.MUTED if off else UITheme.TEXT)
+	_key_box.modulate.a = 0.35 if off else 1.0
+	_card.modulate.a = 0.75 if _is_quiet(target) else 1.0  # examinar: más tenue
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var p: Vector3 = target.call("interaction_point")
+		if not cam.is_position_behind(p):
+			_marker.visible = true
+			_marker.position = cam.unproject_position(p) - _marker.size / 2.0
+			_marker.modulate = Color(1, 1, 1, 0.4) if off else Color.WHITE
+
+
+static func _is_disabled(c: Node) -> bool:
+	return c.has_method("shows_disabled") and bool(c.call("shows_disabled"))
 
 
 ## El mejor candidato ahora mismo (o null). Público para los tests.
@@ -79,7 +134,7 @@ func pick() -> Node:
 	var best: Node = null
 	var best_score := INF
 	for c in _candidates:
-		if c.has_method("can_interact") and not c.call("can_interact"):
+		if c.has_method("can_interact") and not c.call("can_interact") and not _is_disabled(c):
 			continue
 		var p: Vector3 = c.call("interaction_point")
 		if absf(p.y - player.global_position.y - 1.0) > MAX_HEIGHT_DIFF:
@@ -89,7 +144,7 @@ func pick() -> Node:
 		var angle := 0.0 if d < 0.01 else forward.angle_to(flat / d)
 		if angle > MAX_ANGLE and d > CLOSE:
 			continue
-		if _is_quiet(c) and (_still_t < 0.5 or d > 2.0 or angle > deg_to_rad(22.0)):
+		if _is_quiet(c) and (_still_t < STILL_TO_EXAMINE or d > 2.0 or angle > deg_to_rad(22.0)):
 			continue  # examinar: solo si te paras a mirar algo de cerca (andando no molesta)
 		if not _visible(head, p, c):
 			continue

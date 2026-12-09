@@ -1,6 +1,21 @@
 extends Node
-## Aspecto de toda la interfaz: fuente del sistema, paleta, botones con estados, campos de texto,
-## barras, pestañas… Se construye una vez y se aplica a la ventana, así cualquier Control lo hereda.
+## Aspecto de toda la interfaz: fuente propia (Atkinson Hyperlegible, hecha para leerse fácil; la del
+## sistema queda de respaldo para lo que no tenga), paleta, escala de tamaños, botones con estados,
+## campos de texto, barras, pestañas… Se construye una vez y se aplica a la ventana: todo lo hereda.
+
+## Tamaños de letra con nombre: nadie escribe un número suelto. Lo que se lee jugando, 15 o más.
+const SIZE := {
+	"tiny": 13,      # solo el contador de FPS
+	"small": 15,     # notas, etiquetas, barras
+	"body": 17,      # texto normal
+	"lead": 19,      # lo que importa ahora (objetivo, avisos de acción)
+	"heading": 22,   # cabeceras de panel, aviso de interacción
+	"title": 26,     # títulos de pantalla
+	"display": 36,   # grandes (créditos, final)
+	"hero": 52,      # el título del juego
+}
+const FONT_REGULAR := "res://assets/fonts/AtkinsonHyperlegible-Regular.ttf"
+const FONT_BOLD := "res://assets/fonts/AtkinsonHyperlegible-Bold.ttf"
 
 const BG := Color(0.035, 0.05, 0.085, 0.93)
 const BG_SOFT := Color(0.07, 0.095, 0.15, 0.92)
@@ -12,17 +27,37 @@ const GOOD := Color("#7ee08a")
 const WARN := Color("#f2c14e")
 const DANGER := Color("#ef6b6b")
 const MONEY := Color("#ffd27a")
+const ACCENT_SOFT := Color("#9fd8ff")  # textos secundarios con tono (estado, información)
+const MEMORY := Color("#c9a7ff")
 
 var theme: Theme
 var font: Font
 var font_bold: Font
 
 
+## Tamaño base (sin la escala del texto: esa la pone `scale_text` al aparecer el nodo).
+static func fs(name: String) -> int:
+	return int(SIZE.get(name, 17))
+
+
+## Tamaño ya escalado, para lo que no es un Control (draw_string, BBCode).
+func px(name: String) -> int:
+	return roundi(fs(name) * Settings.text_scale)
+
+
+## Tamaño de un panel centrado: crece con el texto, pero nunca más del 92 % de la ventana.
+func panel_size(base: Vector2) -> Vector2:
+	var view: Vector2 = get_viewport().get_visible_rect().size * 0.92
+	return (base * Settings.text_scale).min(view)
+
+
 func _ready() -> void:
-	font = _system_font(400)
-	font_bold = _system_font(650)
+	font = _font(FONT_REGULAR, 400)
+	font_bold = _font(FONT_BOLD, 650)
 	theme = _build()
 	get_tree().root.theme = theme
+	for c in get_tree().root.find_children("*", "Control", true, false):
+		_adopt(c)
 	apply_scale()
 	Settings.changed.connect(apply_scale)
 	get_tree().node_added.connect(_on_node_added)
@@ -47,8 +82,38 @@ func scale_text(c: Control) -> void:
 
 
 func _on_node_added(n: Node) -> void:
-	if n is Control and not is_equal_approx(Settings.text_scale, 1.0):
+	if n is Window:  # diálogos emergentes: son ventanas propias y no heredan el tema
+		if n.theme == null and theme != null:
+			n.theme = theme
+		return
+	if not n is Control:
+		return
+	_adopt(n)
+	if not is_equal_approx(Settings.text_scale, 1.0):
 		(func(): if is_instance_valid(n): scale_text(n)).call_deferred()
+
+
+## El tema solo baja de padre a hijo entre Controls y ventanas: una CanvasLayer (HUD, pausa, ajustes,
+## pantallas de carga…) corta la cadena y lo de dentro caería al tema por defecto de Godot. Cada
+## Control que empieza una rama así recibe el tema del juego.
+func _adopt(c: Control) -> void:
+	var p := c.get_parent()
+	if c.theme == null and theme != null and not (p is Control or p is Window):
+		c.theme = theme
+
+
+## La fuente del juego, con la del sistema detrás para los signos que no tenga (✓, →, emojis…).
+func _font(path: String, weight: int) -> Font:
+	var sys := _system_font(weight)
+	var f: FontFile = load(path) if ResourceLoader.exists(path) else null
+	if f == null:
+		return sys
+	f = f.duplicate()
+	f.antialiasing = sys.antialiasing
+	f.hinting = TextServer.HINTING_LIGHT
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	f.fallbacks = [sys]
+	return f
 
 
 func _system_font(weight: int) -> Font:
@@ -168,6 +233,17 @@ func _build() -> Theme:
 	t.set_stylebox("panel", "TooltipPanel", box(BG, LINE, 8, 8))
 	t.set_stylebox("panel", "AcceptDialog", box(BG, LINE, 14, 18))
 	t.set_color("font_color", "CheckBox", TEXT)
+
+	# Diálogos emergentes («¿Guardar los cambios?»…): el marco con la barra del título
+	var frame := box(Color(BG, 1.0), LINE, 12, 0)
+	frame.expand_margin_left = 8
+	frame.expand_margin_right = 8
+	frame.expand_margin_bottom = 8
+	frame.expand_margin_top = 34
+	t.set_stylebox("embedded_border", "Window", frame)
+	t.set_stylebox("embedded_unfocused_border", "Window", frame)
+	t.set_color("title_color", "Window", TEXT)
+	t.set_font("title_font", "Window", font_bold)
 	t.set_stylebox("normal", "CheckBox", box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 6, 4))
 	t.set_stylebox("hover", "CheckBox", box(Color(1, 1, 1, 0.05), Color(0, 0, 0, 0), 6, 4))
 	t.set_stylebox("focus", "CheckBox", box(Color(0, 0, 0, 0), ACCENT, 6, 4))
@@ -186,7 +262,7 @@ static func keycap(text: String) -> PanelContainer:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", Color("#0b1220"))
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", fs("small"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	return p

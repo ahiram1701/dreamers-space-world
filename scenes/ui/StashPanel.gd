@@ -28,7 +28,7 @@ func _ready() -> void:
 	_root.add_child(center)
 	var panel := PanelContainer.new()
 	UIStyle.apply(panel)
-	panel.custom_minimum_size = Vector2(640, 380)
+	panel.custom_minimum_size = UITheme.panel_size(Vector2(640, 380))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -36,7 +36,7 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	box.add_child(head)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 22)
+	_title.add_theme_font_size_override("font_size", UITheme.fs("heading"))
 	_title.add_theme_font_override("font", UITheme.font_bold)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)

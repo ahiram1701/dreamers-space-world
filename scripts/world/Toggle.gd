@@ -32,9 +32,18 @@ static func make(node: Node3D, what: String, apply: Callable, verbs: Array = ["E
 	if not node.has_meta("thing"):
 		node.set_meta("thing", what)
 	apply.call(on)
-	var it := Interactable.create(node, Vector3(0, 0.9, 0), 1.2, "%s %s" % [verbs[1] if on else verbs[0], what], func(_p): set_on(node, not is_on(node)))
+	var it := Interactable.create(node, Vector3(0, 0.9, 0), 1.2, "%s %s" % [verbs[1] if on else verbs[0], what], func(p): _say(p, set_on(node, not is_on(node))))
 	it.name = "Interruptor"
 	node.set_meta("toggle_it", it)
+
+
+## Lo que pasó, como aviso breve (con E: «Enciendes la luz.»); con F lo cuenta la propia acción.
+static func _say(player: Node, text: String) -> void:
+	if text.is_empty() or player == null or player.get_parent() == null:
+		return
+	var ui: Variant = player.get_parent().get("_ui")
+	if ui:
+		ui.toast(text)
 
 
 ## Lo enciende (o apaga). Devuelve una frase de lo que pasó.

@@ -75,7 +75,7 @@ func run(request: String, context: String = "") -> Dictionary:
 		if not reply.ok:
 			errors += 1
 			if errors >= 2:
-				return {"ok": false, "error": reply.error, "created": tools.created, "steps": log}
+				return {"ok": false, "error": reply.error, "kind": str(reply.get("kind", "bad")), "created": tools.created, "steps": log}
 			messages.append({"role": "user", "content": "Tu respuesta no era un JSON válido {\"thought\", \"tool\", \"args\"}. Repite con el formato correcto."})
 			continue
 		var tool := str(reply.data.get("tool", ""))

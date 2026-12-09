@@ -46,6 +46,7 @@ func present(bbcode: String, ask: String, options: Array) -> void:
 	_text.visible_ratio = 0.0
 	_reveal = create_tween()
 	_reveal.tween_property(_text, "visible_ratio", 1.0, clampf(_text.get_total_character_count() * 0.012, 2.0, 9.0) / maxf(0.25, Settings.text_speed))
+	_reveal.finished.connect(_focus_first)
 	set_options(options)
 	visible = true
 
@@ -74,6 +75,17 @@ func set_options(options: Array) -> void:
 		b.custom_minimum_size = Vector2(0, 40)
 		b.pressed.connect(_on_pressed.bind(i))
 		_choices.add_child(b)
+	if _text.visible_ratio >= 1.0:
+		_focus_first.call_deferred()
+
+
+## Con mando o teclado, la primera opción lista… pero solo con el texto ya entero: si no, el mismo
+## Espacio que lo muestra de golpe elegiría sin haberlo leído.
+func _focus_first() -> void:
+	for b in _choices.get_children():
+		if b is Button and not b.disabled and not b.is_queued_for_deletion():
+			b.grab_focus()
+			return
 
 
 ## Un clic en el texto (o espacio) lo muestra entero de golpe.
@@ -81,6 +93,7 @@ func _skip() -> void:
 	if _reveal and _reveal.is_valid():
 		_reveal.kill()
 	_text.visible_ratio = 1.0
+	_focus_first.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:

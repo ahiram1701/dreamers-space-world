@@ -52,7 +52,7 @@ func _ready() -> void:
 	box.add_child(head)
 	var title := Label.new()
 	title.text = "Cuaderno"
-	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_font_size_override("font_size", UITheme.fs("title"))
 	title.add_theme_font_override("font", UITheme.font_bold)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
@@ -155,7 +155,7 @@ func _build_items() -> void:
 	if not (_selected in ids):
 		_selected = ids[0] if not ids.is_empty() else ""
 	if ids.is_empty():
-		_grid.add_child(_muted("No llevas nada. Puedes encontrar cosas buscando (F), comprándolas o pidiéndoselas a la gente."))
+		_grid.add_child(_muted("No llevas nada. Puedes encontrar cosas buscando (%s), comprándolas o pidiéndoselas a la gente." % Controls.label_for("act")))
 	for id in ids:
 		var item := WorldDB.get_entity("item", id)
 		var style: Array = KIND_STYLE.get(item.get("kind", "artifact"), ["Objeto", UITheme.ACCENT])
@@ -190,7 +190,7 @@ func _build_detail() -> void:
 	var name := Label.new()
 	name.text = item.get("name", "?")
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name.add_theme_font_size_override("font_size", 22)
+	name.add_theme_font_size_override("font_size", UITheme.fs("heading"))
 	name.add_theme_font_override("font", UITheme.font_bold)
 	_detail.add_child(name)
 	var tags := Label.new()
@@ -198,7 +198,7 @@ func _build_detail() -> void:
 	var effect: String = Inventory.EFFECT_LABELS.get(item.get("effect", "none"), "")
 	tags.text = " · ".join(PackedStringArray([style[0]] + ([effect] if not effect.is_empty() else []) + ([lent] if not lent.is_empty() else [])))
 	tags.add_theme_color_override("font_color", style[1])
-	tags.add_theme_font_size_override("font_size", 14)
+	tags.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	_detail.add_child(tags)
 	var lore := Label.new()
 	lore.text = item.get("lore", "")
@@ -265,7 +265,7 @@ func _build_errands() -> void:
 		if groups[status].is_empty():
 			continue
 		var head := _muted(titles[status])
-		head.add_theme_font_size_override("font_size", 15)
+		head.add_theme_font_size_override("font_size", UITheme.fs("small"))
 		_errands.add_child(head)
 		for q in groups[status]:
 			_entry(_errands, q.title, _errand_text(q), colors[status])
@@ -325,7 +325,7 @@ func _build_people() -> void:
 		var card := _entry(_people, "%s   ·   %s" % [e.get("name", "?"), t[0]], "\n".join(lines), t[1])
 		card.tooltip_text = ", ".join(PackedStringArray(e.get("personality", [])))
 	if known.is_empty():
-		_people.add_child(_muted("Todavía no conoces a nadie. Acércate a alguien y pulsa E."))
+		_people.add_child(_muted("Todavía no conoces a nadie. Acércate a alguien y pulsa %s." % Controls.label_for("interact")))
 
 
 ## Lo que te pasó y te dijeron, lo más reciente arriba.
@@ -342,7 +342,7 @@ func _build_log() -> void:
 		var when := Label.new()
 		when.text = "%s %s" % [WorldClock.WEEKDAYS[(m / 1440 + 3) % 7].left(3).capitalize(), WorldClock.fmt((m % 1440) / 60.0)]
 		when.add_theme_color_override("font_color", UITheme.MUTED)
-		when.add_theme_font_size_override("font_size", 13)
+		when.add_theme_font_size_override("font_size", UITheme.fs("small"))
 		when.custom_minimum_size.x = 118
 		row.add_child(when)
 		var text := Label.new()
@@ -371,7 +371,7 @@ func _entry(parent: Node, title: String, body: String, accent: Color) -> PanelCo
 	b.text = body
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_theme_color_override("font_color", UITheme.MUTED)
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", UITheme.fs("small"))
 	v.add_child(b)
 	parent.add_child(card)
 	return card

@@ -60,7 +60,7 @@ func play() -> void:
 		if _cut.skipping:
 			break
 	_cut.hide_text()
-	_panel.present("[font_size=26][b]%s[/b][/font_size]" % _data.get("title", "Casa"),
+	_panel.present("[font_size=%d][b]%s[/b][/font_size]" % [UITheme.px("title"), _data.get("title", "Casa")],
 		"Estás en casa. ¿Y ahora?", _data.choices.map(func(c): return c.text))
 	_panel.chosen.connect(_choose, CONNECT_ONE_SHOT)
 

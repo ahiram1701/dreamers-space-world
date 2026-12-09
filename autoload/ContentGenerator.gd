@@ -35,7 +35,8 @@ func generate(type: String, hint: String, origin: String, context: Dictionary = 
 
 ## Pide a la IA un JSON del tipo `spec_type` y lo valida; si no es válido le devuelve
 ## sus errores una vez para que se corrija. Lo usan también StoryDirector y futuros sistemas.
-## Devuelve { ok, data, errors }.
+## Devuelve { ok, data, errors, kind } (`kind`: el de AIClient si falló la conexión; "bad" si
+## respondió pero mal).
 func request_valid(spec_type: String, messages: Array) -> Dictionary:
 	var schema := ContentValidator.to_json_schema(spec_type)
 	# No todos los modelos respetan "format": el formato también va escrito en el prompt
@@ -47,10 +48,12 @@ func request_valid(spec_type: String, messages: Array) -> Dictionary:
 	else:
 		messages.push_front({"role": "system", "content": format_text.strip_edges()})
 	var errors: Array = []
+	var kind := "bad"
 	for _attempt in 2:
 		var res := await AIClient.chat(messages, schema, spec_type)
 		if not res.ok:
 			errors.append(res.error)
+			kind = str(res.get("kind", "bad"))
 			break  # error de red/API: reintentar no ayuda, AIClient ya reintentó
 		if typeof(res.data) != TYPE_DICTIONARY:
 			res.data = _extract_json(res.text)  # algunos modelos envuelven el JSON en texto
@@ -62,7 +65,7 @@ func request_valid(spec_type: String, messages: Array) -> Dictionary:
 		messages.append({"role": "user", "content":
 			"Tu JSON tiene estos errores, corrígelos y responde solo con el JSON:\n- " + "\n- ".join(PackedStringArray(check.errors))})
 	push_warning("IA (%s) sin respuesta válida: %s" % [spec_type, errors])
-	return {"ok": false, "data": null, "errors": errors}
+	return {"ok": false, "data": null, "errors": errors, "kind": kind}
 
 
 ## Saca el primer objeto JSON de un texto ("Aquí tienes: ```json {...} ```" → {...}).

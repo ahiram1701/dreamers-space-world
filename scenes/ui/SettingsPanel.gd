@@ -1,8 +1,24 @@
 class_name SettingsPanel
 extends CanvasLayer
 ## Ajustes del jugador: IA, controles, sonido y actualizaciones. Se usa en el menú y en la pausa.
+## Todo se ve al momento (vista previa en vivo); «Guardar» lo deja así y cerrar con cambios pregunta
+## si guardarlos o descartarlos (descartar deja todo como estaba, también la música).
+## Esc o B cierran (preguntando, si hay cambios).
 
 signal closed
+
+## Lo que la vista previa toca (para deshacerlo al descartar).
+const FIELDS := ["api_key", "model", "use_mock", "auto_check_updates", "mouse_sensitivity", "volume",
+	"music_volume", "graphics_quality", "day_minutes", "fov", "text_speed", "ui_scale", "window_mode",
+	"max_fps", "vsync", "show_fps", "text_scale", "invert_y", "head_bob"]
+
+## Pestaña con la que se abre ("IA" desde el aviso de un error de la IA).
+var start_tab := ""
+var _before := {}
+var _dirty := false
+var _ready_done := false
+var _tabs: TabContainer
+var _ask: ConfirmationDialog
 
 const DAY_OPTIONS := [24.0, 60.0, 120.0, 240.0, 1440.0]
 const UI_SIZES := [0.0, 0.85, 1.0, 1.15, 1.3]
@@ -29,8 +45,19 @@ var _show_fps: CheckBox
 var _text_scale: HSlider
 
 
+## Abre los ajustes encima de todo, en la pestaña `tab` (p. ej. "IA").
+static func open_on(parent: Node, tab: String = "") -> SettingsPanel:
+	var p := SettingsPanel.new()
+	p.start_tab = tab
+	parent.get_tree().root.add_child(p)
+	return p
+
+
 func _ready() -> void:
 	layer = 40
+	process_mode = Node.PROCESS_MODE_ALWAYS  # también con el juego en pausa
+	for k in FIELDS:
+		_before[k] = Settings.get(k)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -49,12 +76,13 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "Ajustes"
-	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_font_size_override("font_size", UITheme.fs("title"))
 	box.add_child(title)
 
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(tabs)
+	_tabs = tabs
 	var game := _page(tabs, "Juego")
 	var gfx := _page(tabs, "Imagen")
 	var sound := _page(tabs, "Sonido")
@@ -65,6 +93,14 @@ func _ready() -> void:
 		DAY_OPTIONS.find(Settings.day_minutes) if DAY_OPTIONS.has(Settings.day_minutes) else 2)
 	_text_speed = _slider(game, "Velocidad del texto", 0.5, 3.0, Settings.text_speed)
 	_updates = _check(game, "Buscar actualizaciones al iniciar", Settings.auto_check_updates)
+	var tips := Button.new()
+	tips.text = "Volver a ver los consejos"
+	tips.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tips.pressed.connect(func():
+		Settings.seen_hints.clear()
+		Settings.save_settings()
+		_status.text = "Los consejos volverán a salir mientras juegas.")
+	game.add_child(tips)
 
 	_quality = _option(gfx, "Calidad gráfica", ["Baja (PCs modestos)", "Media", "Alta"], Settings.graphics_quality)
 	_fov = _slider(gfx, "Campo de visión de la cámara", 55.0, 95.0, Settings.fov)
@@ -78,9 +114,7 @@ func _ready() -> void:
 	_text_scale = _slider(gfx, "Tamaño del texto", 0.85, 1.4, Settings.text_scale)
 
 	_volume = _slider(sound, "Volumen", 0.0, 1.0, Settings.volume)
-	_volume.value_changed.connect(func(v): AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001))))
 	_music = _slider(sound, "Música (0 = sin música)", 0.0, 1.0, Settings.music_volume)
-	_music.value_changed.connect(func(v): Settings.music_volume = v)
 
 	_sens = _slider(controls, "Sensibilidad del ratón y del stick", 0.3, 3.0, Settings.mouse_sensitivity)
 	_invert = _check(controls, "Invertir el eje vertical de la cámara", Settings.invert_y)
@@ -92,7 +126,7 @@ func _ready() -> void:
 	controls.add_child(hint)
 
 	_section(ai, "Ollama Cloud")
-	_key = _line(ai, "API key de Ollama Cloud", Settings.api_key, true)
+	_key = _line(ai, "Clave de la IA (API key de Ollama Cloud)", Settings.api_key, true)
 	_model = _line(ai, "Modelo (por defecto %s)" % Settings.DEFAULT_MODEL, Settings.model, false)
 	_mock = _check(ai, "Modo sin conexión (respuestas predefinidas, sin IA)", Settings.use_mock)
 	var test := Button.new()
@@ -103,19 +137,111 @@ func _ready() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size.x = 480
-	_status.add_theme_color_override("font_color", Color("#9fd8ff"))
+	_status.add_theme_color_override("font_color", UITheme.ACCENT_SOFT)
 	box.add_child(_status)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	box.add_child(row)
 	var cancel := Button.new()
 	cancel.text = "Cerrar"
-	cancel.pressed.connect(_close)
+	cancel.pressed.connect(_request_close)
 	row.add_child(cancel)
 	var save := Button.new()
 	save.text = "Guardar"
 	save.pressed.connect(_save)
 	row.add_child(save)
+
+	_ask = ConfirmationDialog.new()
+	_ask.title = "Cambios sin guardar"
+	_ask.dialog_text = "¿Guardar los cambios?"
+	_ask.ok_button_text = "Guardar"
+	_ask.cancel_button_text = "Descartar"
+	_ask.confirmed.connect(_save)
+	_ask.canceled.connect(_discard)
+	add_child(_ask)
+
+	# Vista previa: cualquier cambio se aplica ya
+	for c in [_updates, _mock, _invert, _bob, _vsync, _show_fps]:
+		c.toggled.connect(func(_v): _preview())
+	for o in [_quality, _day, _window, _fps, _ui_size]:
+		o.item_selected.connect(func(_i): _preview())
+	for sl in [_sens, _volume, _music, _fov, _text_speed, _text_scale]:
+		sl.value_changed.connect(func(_v): _preview())
+	for l in [_key, _model]:
+		l.text_changed.connect(func(_t): _dirty = true)
+	_ready_done = true
+	if not start_tab.is_empty():
+		for i in tabs.get_tab_count():
+			if tabs.get_tab_title(i) == start_tab:
+				tabs.current_tab = i
+	_focus_first.call_deferred()
+
+
+## El foco para el mando y el teclado: la barra de pestañas (izq./der. cambian de pestaña).
+func _focus_first() -> void:
+	var bar := _tabs.get_tab_bar()
+	bar.focus_mode = Control.FOCUS_ALL
+	bar.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _ask.visible:
+		return
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause") or event.is_action_pressed("back"):
+		get_viewport().set_input_as_handled()
+		_request_close()
+
+
+## Pasa lo que hay en el panel a los ajustes en uso (sin guardarlo en disco) para verlo al momento.
+func _apply_fields() -> void:
+	var model := _model.text.strip_edges()
+	Settings.api_key = _key.text.strip_edges()
+	Settings.model = model if not model.is_empty() else Settings.DEFAULT_MODEL
+	Settings.use_mock = _mock.button_pressed
+	Settings.auto_check_updates = _updates.button_pressed
+	Settings.mouse_sensitivity = _sens.value
+	Settings.volume = _volume.value
+	Settings.music_volume = _music.value
+	Settings.graphics_quality = _quality.selected
+	Settings.day_minutes = DAY_OPTIONS[maxi(_day.selected, 0)]
+	Settings.fov = _fov.value
+	Settings.text_speed = _text_speed.value
+	Settings.ui_scale = UI_SIZES[maxi(_ui_size.selected, 0)]
+	Settings.window_mode = Display.MODES[maxi(_window.selected, 0)]
+	Settings.max_fps = Display.FPS_OPTIONS[maxi(_fps.selected, 0)]
+	Settings.vsync = _vsync.button_pressed
+	Settings.show_fps = _show_fps.button_pressed
+	Settings.text_scale = _text_scale.value
+	Settings.invert_y = _invert.button_pressed
+	Settings.head_bob = _bob.button_pressed
+
+
+func _preview() -> void:
+	if not _ready_done:
+		return
+	_dirty = true
+	_apply_fields()
+	Settings._apply_volume()
+	Settings.changed.emit()
+
+
+## Cerrar: si hay cambios, pregunta; si no, cierra.
+func _request_close() -> void:
+	if _dirty:
+		_ask.popup_centered()
+		_ask.get_ok_button().grab_focus.call_deferred()
+	else:
+		_close()
+
+
+## Deja todo como estaba al abrir.
+func _discard() -> void:
+	for k in _before:
+		Settings.set(k, _before[k])
+	Settings._apply_volume()
+	Settings.changed.emit()
+	_dirty = false
+	_close()
 
 
 ## Prueba la key y el modelo escritos (aunque no estén guardados) con un turno de diálogo real.
@@ -139,37 +265,19 @@ func _test_connection(button: Button) -> void:
 	if r.ok:
 		_status.text = "Conexión correcta (%.1f s): «%s»  — pulsa Guardar para usar este modelo." % [ms / 1000.0, str(r.data.line).left(80)]
 	else:
-		_status.text = "No funciona: %s" % str(r.errors[0] if not r.errors.is_empty() else "sin respuesta").left(160)
+		_status.text = "No funciona: %s" % AIClient.friendly_error(r)
 
 
 func _save() -> void:
-	Settings.api_key = _key.text.strip_edges()
-	var model := _model.text.strip_edges()
-	Settings.model = model if not model.is_empty() else Settings.DEFAULT_MODEL
-	Settings.use_mock = _mock.button_pressed
-	Settings.auto_check_updates = _updates.button_pressed
-	Settings.mouse_sensitivity = _sens.value
-	Settings.volume = _volume.value
-	Settings.music_volume = _music.value
-	Settings.graphics_quality = _quality.selected
-	Settings.day_minutes = DAY_OPTIONS[maxi(_day.selected, 0)]
-	Settings.fov = _fov.value
-	Settings.text_speed = _text_speed.value
-	Settings.ui_scale = UI_SIZES[maxi(_ui_size.selected, 0)]
-	Settings.window_mode = Display.MODES[maxi(_window.selected, 0)]
-	Settings.max_fps = Display.FPS_OPTIONS[maxi(_fps.selected, 0)]
-	Settings.vsync = _vsync.button_pressed
-	Settings.show_fps = _show_fps.button_pressed
-	Settings.text_scale = _text_scale.value
-	Settings.invert_y = _invert.button_pressed
-	Settings.head_bob = _bob.button_pressed
+	_apply_fields()
 	Settings.save_settings()
+	_dirty = false
 	_status.text = "Guardado."
 	_close()
 
 
 func _close() -> void:
-	Settings._apply_volume()  # deshace la vista previa si no se guardó
+	Settings._apply_volume()
 	closed.emit()
 	queue_free()
 
@@ -189,13 +297,19 @@ func _page(tabs: TabContainer, title: String) -> VBoxContainer:
 func _section(parent: Node, text: String) -> void:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", Color("#f2a65a"))
+	l.add_theme_color_override("font_color", UITheme.WARN)
 	parent.add_child(l)
 
 
-func _line(parent: Node, placeholder: String, value: String, secret: bool) -> LineEdit:
+## Campo de texto con su nombre encima (el texto de ayuda dentro desaparece al escribir).
+func _line(parent: Node, label: String, value: String, secret: bool) -> LineEdit:
+	var name := Label.new()
+	name.text = label
+	name.add_theme_color_override("font_color", UITheme.MUTED)
+	name.add_theme_font_size_override("font_size", UITheme.fs("small"))
+	parent.add_child(name)
 	var l := LineEdit.new()
-	l.placeholder_text = placeholder
+	l.placeholder_text = label
 	l.text = value
 	l.secret = secret
 	parent.add_child(l)

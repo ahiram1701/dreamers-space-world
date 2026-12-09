@@ -29,11 +29,11 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 24)
+	_title.add_theme_font_size_override("font_size", UITheme.fs("title"))
 	box.add_child(_title)
 	_info = Label.new()
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
+	_info.add_theme_color_override("font_color", UITheme.ACCENT_SOFT)
 	box.add_child(_info)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -42,7 +42,8 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	var close_btn := Button.new()
-	close_btn.text = "Cerrar  [T]"
+	_close_btn = close_btn
+	close_btn.text = "Cerrar  (%s)" % Controls.label_for("anchor")
 	close_btn.pressed.connect(close)
 	box.add_child(close_btn)
 	_loading = LoadingOverlay.new()
@@ -62,10 +63,24 @@ func is_open() -> bool:
 	return _panel.visible
 
 
+var _close_btn: Button
+
+
 func open() -> void:
 	_rebuild()
 	_panel.visible = true
+	_focus_first.call_deferred()
 	opened.emit()
+
+
+## Con mando o teclado: el primer destino al que se puede ir (o Cerrar, si no hay ninguno).
+func _focus_first() -> void:
+	for b in _list.get_children():
+		if b is Button and not b.disabled and not b.is_queued_for_deletion():
+			b.grab_focus()
+			return
+	if _close_btn:
+		_close_btn.grab_focus()
 
 
 func close() -> void:
@@ -123,7 +138,7 @@ func _travel(target: String) -> void:
 	else:
 		r = await Travel.go_to(target)
 	if r.ok:
-		get_tree().change_scene_to_file(Travel.scene_for(r.location_id))
+		Travel.go(Travel.scene_for(r.location_id))
 		return
 	_loading.hide_loading()
 	_busy = false
